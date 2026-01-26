@@ -515,38 +515,38 @@ if __name__ == "__main__":
     )
     # st.session_state.text_search = text_search
 
-    # Download glove embeddings if it doesn't exist
+    # Download glove embeddings on demand to avoid blocking app startup.
     embeddings_path = "embeddings_" + str(model_type) + "_temp.npy"
     word_index_dict_path = "word_index_dict_" + str(model_type) + "_temp.pkl"
-    if not os.path.isfile(embeddings_path) or not os.path.isfile(word_index_dict_path):
-        print("Model type = ", model_type)
-        glove_path = "Data/glove_" + str(model_type) + ".pkl"
-        print("glove_path = ", glove_path)
+    glove_ready = os.path.isfile(embeddings_path) and os.path.isfile(word_index_dict_path)
+    if not glove_ready:
+        st.warning("GloVe embeddings not found. Click to download if you want GloVe results.")
+        if st.button("Download GloVe embeddings"):
+            with st.spinner("Downloading glove embeddings..."):
+                download_glove_embeddings_gdrive(model_type)
+            glove_ready = True
 
-        # Download embeddings from google drive
-        with st.spinner("Downloading glove embeddings..."):
-            download_glove_embeddings_gdrive(model_type)
-
-
-    # Load glove embeddings
-    word_index_dict, embeddings = load_glove_embeddings_gdrive(model_type)
+    # Load glove embeddings only when available.
+    if glove_ready:
+        word_index_dict, embeddings = load_glove_embeddings_gdrive(model_type)
 
 
     # Find closest word to an input word
     if st.session_state.text_search:
         results_dict = {}
         
-        # Glove embeddings
-        print("Glove Embedding")
-        embeddings_metadata = {
-            "embedding_model": "glove",
-            "word_index_dict": word_index_dict,
-            "embeddings": embeddings,
-            "model_type": model_type,
-        }
-        with st.spinner("Obtaining Cosine similarity for Glove..."):
-            sorted_cosine_sim_glove = get_sorted_cosine_similarity(embeddings_metadata)
-            results_dict["glove_" + str(model_type)] = sorted_cosine_sim_glove
+        # Glove embeddings (optional if downloaded)
+        if glove_ready:
+            print("Glove Embedding")
+            embeddings_metadata = {
+                "embedding_model": "glove",
+                "word_index_dict": word_index_dict,
+                "embeddings": embeddings,
+                "model_type": model_type,
+            }
+            with st.spinner("Obtaining Cosine similarity for Glove..."):
+                sorted_cosine_sim_glove = get_sorted_cosine_similarity(embeddings_metadata)
+                results_dict["glove_" + str(model_type)] = sorted_cosine_sim_glove
 
         # Sentence transformer embeddings
         print("Sentence Transformer Embedding")
